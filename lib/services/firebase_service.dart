@@ -15,7 +15,6 @@ class FirebaseService {
     try {
       return await _auth.createUserWithEmailAndPassword(email: email, password: password);
     } catch (e) {
-      debugPrint('Sign Up error: $e');
       return null;
     }
   }
@@ -33,15 +32,14 @@ class FirebaseService {
 
       return await _auth.signInWithCredential(credential);
     } catch (e) {
-      debugPrint('Google Sign-In error: $e');
       return null;
     }
   }
+
   Future<UserCredential?> signIn(String email, String password) async {
     try {
       return await _auth.signInWithEmailAndPassword(email: email, password: password);
     } catch (e) {
-      print('Firebase Auth error (falling back to mock): $e');
       return null;
     }
   }
@@ -52,44 +50,51 @@ class FirebaseService {
     } catch (_) {}
   }
 
-  // Students
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Students CRUD
   Future<void> registerStudent(Student student) async {
     try {
-      // Explicitly serialize to ensure 'embedding' is stored as a List<double>
-      final mapData = {
-        'id': student.id,
-        'name': student.name,
-        'rollNumber': student.rollNumber,
-        'embedding': student.embedding,
-        'createdAt': student.createdAt.toIso8601String(),
-      };
-      
-      debugPrint('FIREBASE: Saving Student ${student.name}');
-      debugPrint('FIREBASE: Embedding Length: ${student.embedding.length}');
-      debugPrint('FIREBASE: Embedding Type: ${student.embedding.runtimeType}');
-
+      final mapData = student.toMap();
       await _db.collection('students').doc(student.id).set(mapData);
     } catch (e) {
-      debugPrint('Firestore Error during registration: $e');
+      if (kDebugMode) debugPrint('Firestore Error during registration: $e');
+    }
+  }
+
+  Future<void> updateStudent(Student student) async {
+    try {
+      final mapData = student.toMap();
+      await _db.collection('students').doc(student.id).update(mapData);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Firestore Error during update student: $e');
     }
   }
 
   Future<void> deleteStudent(String studentId) async {
     try {
       await _db.collection('students').doc(studentId).delete();
+      // Clean up attendance records for this student
+      final attendanceRefs = await _db.collection('attendance').where('studentId', isEqualTo: studentId).get();
+      for (var doc in attendanceRefs.docs) {
+        await doc.reference.delete();
+      }
     } catch (e) {
-      debugPrint('Firestore Error: Could not delete student $studentId. $e');
+      if (kDebugMode) debugPrint('Firestore Error: Could not delete student $studentId. $e');
     }
   }
 
   Future<List<Student>> getStudents() async {
     try {
-      debugPrint('FIREBASE: Fetching all students...');
       var snapshot = await _db.collection('students').get();
-      debugPrint('FIREBASE: Found ${snapshot.docs.length} enrolled students');
       return snapshot.docs.map((doc) => Student.fromMap(doc.data())).toList();
     } catch (e) {
-      debugPrint('FIREBASE ERROR (getStudents): $e');
       return [];
     }
   }
@@ -97,8 +102,6 @@ class FirebaseService {
   // Attendance
   Future<void> markAttendance(Attendance attendance) async {
     try {
-      debugPrint('FIREBASE: Marking attendance for ${attendance.studentName} in ${attendance.subject}');
-      
       // Deterministic ID: attendance_studentId_yyyyMMdd_timeSlot
       final dateStr = attendance.dateTime.toIso8601String().split('T')[0].replaceAll('-', '');
       final slotStr = attendance.timeSlot.replaceAll(' ', '').replaceAll(':', '').replaceAll('-', '_');
@@ -109,42 +112,48 @@ class FirebaseService {
 
       if (!docSnapshot.exists) {
         await docRef.set(attendance.toMap());
-        debugPrint('FIREBASE: Attendance SAVED successfully with ID: $docId');
       } else {
-        debugPrint('FIREBASE: Attendance ALREADY EXISTS for this slot: $docId');
         throw Exception('Attendance already marked for this time slot');
       }
     } catch (e) {
-      debugPrint('FIREBASE ERROR (markAttendance): $e');
-      rethrow; // Ensure the controller knows it failed/was duplicate
+      rethrow;
     }
   }
 
   Future<List<Attendance>> getAttendanceLogs() async {
     try {
-      debugPrint('FIREBASE: Fetching attendance logs...');
-      // Removing .orderBy to bypass potential missing index issues during debugging
       var snapshot = await _db.collection('attendance').get();
-      debugPrint('FIREBASE: Found ${snapshot.docs.length} raw records');
       
       List<Attendance> logs = snapshot.docs.map((doc) {
         try {
-          final data = doc.data();
-          debugPrint('FIREBASE: Parsing Record IDs: ${doc.id} - data: $data');
-          return Attendance.fromMap(data);
+          return Attendance.fromMap(doc.data());
         } catch (e) {
-          debugPrint('FIREBASE ERROR: Parsing record ${doc.id} failed: $e');
           return null;
         }
       }).whereType<Attendance>().toList();
 
-      // Sort in-memory instead
       logs.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-      
-      debugPrint('FIREBASE: Successfully parsed ${logs.length} logs');
       return logs;
     } catch (e) {
-      debugPrint('FIREBASE ERROR (getAttendanceLogs): $e');
+      return [];
+    }
+  }
+
+  Future<List<Attendance>> getAttendanceForStudent(String studentId) async {
+    try {
+      var snapshot = await _db.collection('attendance').where('studentId', isEqualTo: studentId).get();
+      
+      List<Attendance> logs = snapshot.docs.map((doc) {
+        try {
+          return Attendance.fromMap(doc.data());
+        } catch (e) {
+          return null;
+        }
+      }).whereType<Attendance>().toList();
+
+      logs.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+      return logs;
+    } catch (e) {
       return [];
     }
   }
@@ -160,12 +169,9 @@ class FirebaseService {
           .where('dateTime', isLessThanOrEqualTo: endOfDay.toIso8601String())
           .get();
       
-      // Get unique student IDs present today
       final uniqueStudents = snapshot.docs.map((doc) => doc.data()['studentId'] as String).toSet();
-      debugPrint('FIREBASE: Today unique students count: ${uniqueStudents.length}');
       return uniqueStudents.length;
     } catch (e) {
-      debugPrint('FIREBASE ERROR (getTodayAttendanceCount): $e');
       return 0;
     }
   }

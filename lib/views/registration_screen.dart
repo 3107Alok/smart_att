@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../controllers/recognition_controller.dart';
 import '../services/sound_service.dart';
+import '../theme/app_theme.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({super.key});
@@ -17,6 +18,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   CameraController? _controller;
   final _nameController = TextEditingController();
   final _rollController = TextEditingController();
+  final _courseController = TextEditingController();
+  final _semesterController = TextEditingController();
+  final _sectionController = TextEditingController();
   bool _isProcessing = false;
   List<Face> _faces = [];
   bool _isCameraReady = false;
@@ -59,11 +63,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   void _register() async {
-    if (_nameController.text.isEmpty || _rollController.text.isEmpty) return;
+    if (_nameController.text.isEmpty || 
+        _rollController.text.isEmpty || 
+        _courseController.text.isEmpty || 
+        _semesterController.text.isEmpty || 
+        _sectionController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill all student details")),
+      );
+      return;
+    }
     if (_controller == null || !_controller!.value.isInitialized) return;
 
     try {
-      // Stop stream before taking picture to avoid "failed precondition"
       if (_controller!.value.isStreamingImages) {
         await _controller!.stopImageStream();
       }
@@ -75,12 +87,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       final error = await controller.registerStudent(
         _nameController.text,
         _rollController.text,
+        _courseController.text,
+        _semesterController.text,
+        _sectionController.text,
         File(image.path),
       );
 
       if (!mounted) return;
       if (error == null) {
-          // Force refresh students list
           await controller.fetchStudents();
           if (!mounted) return;
           
@@ -88,7 +102,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           _showSuccessDialog(_nameController.text);
       } else {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-          // Restart stream if registration failed
           _startStream();
       }
     } catch (e) {
@@ -102,23 +115,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFF4E4EBA))),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: AppTheme.cardBorder, width: 1.5)),
         title: const Row(
           children: [
-            Icon(Icons.check_circle_outline, color: Colors.greenAccent),
+            Icon(Icons.check_circle_outline_rounded, color: Color(0xFF10B981), size: 28),
             SizedBox(width: 10),
-            Text('SUCCESS', style: TextStyle(color: Colors.white, letterSpacing: 2)),
+            Text('SUCCESS', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w900, letterSpacing: 1.5, fontSize: 18)),
           ],
         ),
-        content: Text('$name has been registered successfully.', style: const TextStyle(color: Colors.white70)),
+        content: Text('$name has been registered successfully.', style: const TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500)),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.pop(context); // Close dialog
               Navigator.pop(context); // Go back to home
             },
-            child: const Text('OK', style: TextStyle(color: Color(0xFF4E4EBA), fontWeight: FontWeight.bold)),
+            child: const Text('OK', style: TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 15)),
           ),
         ],
       ),
@@ -146,70 +159,65 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   Widget build(BuildContext context) {
     if (!_isCameraReady) {
       return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
+        backgroundColor: AppTheme.primaryBgColor,
+        body: Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('ENROLL STUDENT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5, fontSize: 20)),
+        leading: const BackButton(color: AppTheme.textPrimary),
+        title: const Text('ENROLL STUDENT', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w900, letterSpacing: 1.5, fontSize: 18)),
       ),
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-          ),
+          gradient: AppTheme.backgroundGradient,
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Column(
             children: [
-              const SizedBox(height: 10),
-              // Camera Preview with Scanning Frame
+              const SizedBox(height: 6),
+              // Camera centered alone at the top (size 210)
               Stack(
                 alignment: Alignment.center,
                 children: [
                   Container(
-                    width: double.infinity,
-                    height: MediaQuery.of(context).size.width - 48,
+                    width: 210,
+                    height: 210,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(40),
-                      border: Border.all(color: Colors.white10),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          blurRadius: 30,
-                          offset: const Offset(0, 10),
+                          color: const Color(0xFF4F46E5).withValues(alpha: 0.2),
+                          blurRadius: 28,
+                          spreadRadius: 4,
                         ),
                       ],
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(38),
+                    child: ClipOval(
                       child: CameraPreview(_controller!),
                     ),
                   ),
                   _ScannerOverlay(
                     faces: _faces, 
                     cameraSize: _controller?.value.previewSize,
+                    size: 210,
                   ),
                 ],
               ),
-              const SizedBox(height: 40),
-              
-              // Registration Form
+              const SizedBox(height: 16),
+
+              // Form inputs (compact container)
               Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                decoration: AppTheme.cardDecoration(),
                 child: Column(
                   children: [
                     _buildTextField(
@@ -217,43 +225,69 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       label: 'Full Name',
                       icon: Icons.person_outline_rounded,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 10),
                     _buildTextField(
                       controller: _rollController,
                       label: 'Roll Number',
                       icon: Icons.badge_outlined,
                     ),
+                    const SizedBox(height: 10),
+                    _buildTextField(
+                      controller: _courseController,
+                      label: 'Branch',
+                      icon: Icons.school_outlined,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTextField(
+                            controller: _semesterController,
+                            label: 'Sem',
+                            icon: Icons.calendar_today_outlined,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildTextField(
+                            controller: _sectionController,
+                            label: 'Sec',
+                            icon: Icons.group_work_outlined,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
-              
+              const SizedBox(height: 18),
+
+              // CAPTURE & ENROLL Action Button
               Consumer<RecognitionController>(
                 builder: (context, controller, _) {
                   return SizedBox(
                     width: double.infinity,
-                    height: 64,
+                    height: 56,
                     child: ElevatedButton.icon(
                       onPressed: controller.isBusy ? null : _register,
                       icon: controller.isBusy 
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppTheme.accentOnColor, strokeWidth: 2))
                         : const Icon(Icons.camera_enhance_rounded),
                       label: Text(
                         controller.isBusy ? 'REGISTERING...' : 'CAPTURE & ENROLL',
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.1),
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.1),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        elevation: 12,
-                        shadowColor: const Color(0xFF6366F1).withValues(alpha: 0.4),
+                        backgroundColor: AppTheme.accentColor,
+                        foregroundColor: AppTheme.accentOnColor,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        elevation: 0,
                       ),
                     ),
                   );
                 }
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -269,23 +303,31 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: TextStyle(color: Colors.white.withValues(alpha: 0.3), fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1)),
-        const SizedBox(height: 8),
+        Text(
+          label.toUpperCase(), 
+          style: const TextStyle(
+            color: AppTheme.textSecondary, 
+            fontSize: 9, 
+            fontWeight: FontWeight.bold, 
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 4),
         TextField(
           controller: controller,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: const Color(0xFF6366F1), size: 18),
+            prefixIcon: Icon(icon, color: AppTheme.textSecondary, size: 16),
             filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.02),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            fillColor: AppTheme.inputBg,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.accentColor, width: 1.5),
             ),
           ),
         ),
@@ -297,15 +339,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 class _ScannerOverlay extends StatelessWidget {
   final List<Face> faces;
   final Size? cameraSize;
+  final double size;
   
   const _ScannerOverlay({
     required this.faces, 
     this.cameraSize,
+    required this.size,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scanAreaSize = (MediaQuery.of(context).size.width - 48) * 0.8;
+    final scanAreaSize = size;
     
     return Stack(
       alignment: Alignment.center,

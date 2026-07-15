@@ -28,7 +28,6 @@ class MLService {
 
   Future<void> _loadModel() async {
     try {
-      // Trying multiple path variations to be absolutely sure
       final List<String> pathsToTry = [
         'assets/models/facenet.tflite',
         'models/facenet.tflite',
@@ -36,21 +35,14 @@ class MLService {
 
       for (String path in pathsToTry) {
         try {
-          debugPrint('ML: Attempting to load model from $path...');
           _interpreter = await Interpreter.fromAsset(path);
           _isModelLoaded = true;
-          debugPrint('ML: Model Loaded Successfully from $path');
           break;
         } catch (e) {
-          debugPrint('ML: Failed to load from $path: $e');
+          // Try next path
         }
       }
-
-      if (!_isModelLoaded) {
-        debugPrint('CRITICAL: All model load attempts failed.');
-      }
     } catch (e) {
-      debugPrint('CRITICAL: Unexpected error during model loading: $e');
       _isModelLoaded = false;
     }
   }
@@ -130,7 +122,6 @@ class MLService {
       throw Exception('Invalid Embedding: Model returned all zeros. Check input/normalization.');
     }
 
-    debugPrint('EMBEDDING PRODUCED: Size=${result.length}');
     return result;
   }
 

@@ -3,10 +3,12 @@ class Attendance {
   final String studentId;
   final String studentName;
   final DateTime dateTime;
-  final String status;
+  final String status; // 'Present', 'Absent'
   final String subject;
-  final String branch;
-  final String timeSlot; // New field
+  final String branch; // Kept for compatibility, mapped to Course/Branch
+  final String timeSlot;
+  final String semester;
+  final String section;
 
   Attendance({
     required this.id,
@@ -16,7 +18,9 @@ class Attendance {
     this.status = 'Present',
     required this.subject,
     required this.branch,
-    required this.timeSlot, // New field
+    required this.timeSlot,
+    required this.semester,
+    required this.section,
   });
 
   Map<String, dynamic> toMap() {
@@ -28,7 +32,9 @@ class Attendance {
       'status': status,
       'subject': subject,
       'branch': branch,
-      'timeSlot': timeSlot, // New field
+      'timeSlot': timeSlot,
+      'semester': semester,
+      'section': section,
     };
   }
 
@@ -41,7 +47,9 @@ class Attendance {
       status: map['status'] ?? 'Present',
       subject: map['subject'] ?? '',
       branch: map['branch'] ?? '',
-      timeSlot: map['timeSlot'] ?? '', // New field
+      timeSlot: map['timeSlot'] ?? '',
+      semester: map['semester'] ?? '',
+      section: map['section'] ?? '',
     );
   }
 }
